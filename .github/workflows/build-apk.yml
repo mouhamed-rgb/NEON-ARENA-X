@@ -27,9 +27,6 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Extract your uploaded project
-        run: unzip -o NEON-ARENA-X.zip -d .
-
       - name: Generate Android platform
         run: flutter create --platforms=android --project-name neon_arena_x --org com.neonarena .
 
