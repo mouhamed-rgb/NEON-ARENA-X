@@ -35,6 +35,7 @@ jobs:
           cp app/pubspec.yaml build_app/pubspec.yaml
           mkdir -p build_app/lib
           cp app/lib/main.dart build_app/lib/main.dart
+          rm -rf build_app/test
 
       - name: Add camera permission
         run: |
