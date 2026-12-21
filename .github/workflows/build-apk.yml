@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build NEON ARENA X APK
 
 on:
   push:
@@ -27,36 +27,34 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create Android project scaffold
-        run: flutter create --project-name neon_arena_x --org com.neonarenax --platforms android build_app
+      - name: Extract your uploaded project
+        run: unzip -o NEON-ARENA-X.zip -d .
 
-      - name: Copy app source
-        run: |
-          cp app/pubspec.yaml build_app/pubspec.yaml
-          mkdir -p build_app/lib
-          cp app/lib/main.dart build_app/lib/main.dart
-          rm -rf build_app/test
+      - name: Generate Android platform
+        run: flutter create --platforms=android --project-name neon_arena_x --org com.neonarena .
 
       - name: Add camera permission
         run: |
-          sed -i 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android">#<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.CAMERA"/>#' build_app/android/app/src/main/AndroidManifest.xml
+          sed -i 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android">#<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.CAMERA"/>#' android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
-        working-directory: build_app
         run: flutter pub get
 
-      - name: Analyze
-        working-directory: build_app
-        run: flutter analyze --no-fatal-infos
+      - name: Format and analyze
+        run: |
+          dart format .
+          flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        run: flutter test
 
       - name: Build APK
-        working-directory: build_app
         run: flutter build apk --debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: neon-arena-x-debug-apk
-          path: build_app/build/app/outputs/flutter-apk/app-debug.apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
