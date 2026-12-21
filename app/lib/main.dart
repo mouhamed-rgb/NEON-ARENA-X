@@ -47,10 +47,12 @@ class _ArenaHomeState extends State<ArenaHome> {
   String _cameraMessage = 'Preparing camera…';
   String _mode = 'TEAM VS TEAM';
   bool _roundRunning = false;
-  bool _focusMode = false;
+  bool _zoomMode = false;
+  bool _fireFlash = false;
+  Timer? _fireTimer;
   int _seconds = 180;
   Timer? _timer;
-  int _pulseCount = 0;
+  int _fireCount = 0;
 
   final List<_Player> players = [
     _Player('YOU', neonCyan, 100),
@@ -131,6 +133,17 @@ class _ArenaHomeState extends State<ArenaHome> {
     });
   }
 
+  void _fire() {
+    _fireTimer?.cancel();
+    setState(() {
+      _fireCount++;
+      _fireFlash = true;
+    });
+    _fireTimer = Timer(const Duration(milliseconds: 180), () {
+      if (mounted) setState(() => _fireFlash = false);
+    });
+  }
+
   void _stopRound() {
     _timer?.cancel();
     setState(() => _roundRunning = false);
@@ -145,6 +158,7 @@ class _ArenaHomeState extends State<ArenaHome> {
   @override
   void dispose() {
     _timer?.cancel();
+    _fireTimer?.cancel();
     _camera?.dispose();
     super.dispose();
   }
@@ -265,16 +279,14 @@ class _ArenaHomeState extends State<ArenaHome> {
         ),
       );
     }
-    return SizedBox.expand(
-      child: FittedBox(
-        fit: BoxFit.cover,
-        child: SizedBox(
-          width: _camera!.value.previewSize!.height,
-          height: _camera!.value.previewSize!.width,
-          child: CameraPreview(_camera!),
-        ),
-      ),
-    );
+    return ClipRect(child: SizedBox.expand(child: Transform.scale(
+      scale: _zoomMode ? 1.55 : 1.0,
+      child: FittedBox(fit: BoxFit.cover, child: SizedBox(
+        width: _camera!.value.previewSize!.height,
+        height: _camera!.value.previewSize!.width,
+        child: CameraPreview(_camera!),
+      )),
+    )));
   }
 
   Widget _cameraHud() {
@@ -313,18 +325,20 @@ class _ArenaHomeState extends State<ArenaHome> {
                   ),
                   if (_roundRunning) ...[
                     const SizedBox(height: 16),
-                    _energyEmitter(),
                   ],
                 ],
               ),
             ),
           ),
           const Spacer(),
+          if (_roundRunning) _energyEmitter(),
+          if (_fireFlash) const Icon(Icons.flash_on, color: neonCyan, size: 34),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(child: _statCard('ROUND TIMER', _timeLabel, Icons.timer)),
               const SizedBox(width: 9),
-              Expanded(child: _statCard('PULSE FX', '$_pulseCount', Icons.auto_awesome)),
+              Expanded(child: _statCard('FIRE COUNT', '$_fireCount', Icons.bolt)),
             ],
           ),
         ],
@@ -394,9 +408,9 @@ class _ArenaHomeState extends State<ArenaHome> {
               SizedBox(
                 height: 48,
                 child: FilledButton(
-                  onPressed: () => setState(() => _pulseCount++),
+                  onPressed: _fire,
                   style: FilledButton.styleFrom(
-                    backgroundColor: neonPurple,
+                    backgroundColor: const Color(0xFFFF3D6E),
                     foregroundColor: Colors.white,
                   ),
                   child: const Icon(Icons.auto_awesome),
@@ -417,27 +431,24 @@ class _ArenaHomeState extends State<ArenaHome> {
 
   Widget _energyEmitter() {
     return Container(
-      width: 156,
-      height: 104,
+      width: 300,
+      height: 142,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [neonCyan.withValues(alpha: .20), neonPurple.withValues(alpha: .20)],
-        ),
-        border: Border.all(color: neonCyan.withValues(alpha: .85), width: 1.5),
-        boxShadow: [
-          BoxShadow(color: neonCyan.withValues(alpha: .22), blurRadius: 22, spreadRadius: 2),
-        ],
+        color: bg.withValues(alpha: .30),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: neonCyan.withValues(alpha: .45)),
+        boxShadow: [BoxShadow(color: neonCyan.withValues(alpha: .18), blurRadius: 22)],
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(top: 9, child: Text('NEON EMITTER', style: TextStyle(color: neonCyan, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.5))),
-          Icon(Icons.bolt, size: 58, color: neonCyan.withValues(alpha: .95)),
-          Positioned(bottom: 8, child: Text('VIRTUAL FX MODULE', style: TextStyle(color: Colors.white.withValues(alpha: .72), fontSize: 7, letterSpacing: 1.2))),
-        ],
+      child: CustomPaint(
+        painter: _EnergyWeaponPainter(flash: _fireFlash),
+        child: const Center(
+          child: Padding(
+            padding: EdgeInsets.only(top: 105),
+            child: Text('NEON ENERGY RIFLE • VIRTUAL',
+              style: TextStyle(color: neonCyan, fontSize: 8,
+                fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+          ),
+        ),
       ),
     );
   }
@@ -455,7 +466,7 @@ class _ArenaHomeState extends State<ArenaHome> {
           Row(
             children: [
               const Expanded(child: Text('ARENA CONTROLS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5))),
-              Text('PULSES: $_pulseCount', style: const TextStyle(color: neonCyan, fontSize: 10, fontWeight: FontWeight.bold)),
+              Text('FIRES: $_fireCount', style: const TextStyle(color: neonCyan, fontSize: 10, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 11),
@@ -463,12 +474,12 @@ class _ArenaHomeState extends State<ArenaHome> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => setState(() => _focusMode = !_focusMode),
-                  icon: Icon(_focusMode ? Icons.center_focus_strong : Icons.center_focus_weak),
-                  label: Text(_focusMode ? 'FOCUS ON' : 'FOCUS'),
+                  onPressed: () => setState(() => _zoomMode = !_zoomMode),
+                  icon: Icon(_zoomMode ? Icons.zoom_out : Icons.zoom_in),
+                  label: Text(_zoomMode ? 'ZOOM ON' : 'ZOOM'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _focusMode ? neonPurple : neonCyan,
-                    side: BorderSide(color: _focusMode ? neonPurple : neonCyan),
+                    foregroundColor: _zoomMode ? neonPurple : neonCyan,
+                    side: BorderSide(color: _zoomMode ? neonPurple : neonCyan),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                 ),
@@ -476,9 +487,9 @@ class _ArenaHomeState extends State<ArenaHome> {
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => setState(() => _pulseCount++),
+                  onPressed: () => setState(() => _fireCount++),
                   icon: const Icon(Icons.bolt),
-                  label: const Text('PULSE FX'),
+                  label: const Text('FIRE'),
                   style: FilledButton.styleFrom(
                     backgroundColor: neonPurple,
                     foregroundColor: Colors.white,
@@ -491,7 +502,7 @@ class _ArenaHomeState extends State<ArenaHome> {
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(child: Text(_focusMode ? 'Virtual arena focus enabled' : 'Virtual effects only • camera remains a live view', style: const TextStyle(color: Colors.white54, fontSize: 9))),
+              Expanded(child: Text(_zoomMode ? 'Camera zoom enabled • virtual game view' : 'Virtual effects only • camera remains a live view', style: const TextStyle(color: Colors.white54, fontSize: 9))),
               TextButton.icon(
                 onPressed: _stopRound,
                 icon: const Icon(Icons.stop_circle_outlined, size: 17),
@@ -599,6 +610,87 @@ class _ArenaHomeState extends State<ArenaHome> {
       child: Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.bold)),
     );
   }
+}
+
+class _EnergyWeaponPainter extends CustomPainter {
+  final bool flash;
+  const _EnergyWeaponPainter({required this.flash});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glow = Paint()
+      ..color = neonCyan.withValues(alpha: flash ? .95 : .55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = flash ? 7 : 4
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+    final metal = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFF293B58), Color(0xFF101827), Color(0xFF53647C)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(Offset.zero & size);
+    final edge = Paint()
+      ..color = neonCyan
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2;
+
+    final body = RRect.fromRectAndRadius(
+      Rect.fromLTWH(size.width * .23, size.height * .39, size.width * .59, size.height * .25),
+      const Radius.circular(13));
+    canvas.drawRRect(body, glow);
+    canvas.drawRRect(body, metal);
+    canvas.drawRRect(body, edge);
+
+    final barrel = RRect.fromRectAndRadius(
+      Rect.fromLTWH(size.width * .62, size.height * .31, size.width * .32, size.height * .12),
+      const Radius.circular(7));
+    canvas.drawRRect(barrel, metal);
+    canvas.drawRRect(barrel, edge);
+
+    final stock = Path()
+      ..moveTo(size.width * .23, size.height * .43)
+      ..lineTo(size.width * .08, size.height * .36)
+      ..lineTo(size.width * .04, size.height * .48)
+      ..lineTo(size.width * .18, size.height * .61)
+      ..lineTo(size.width * .28, size.height * .60)
+      ..close();
+    canvas.drawPath(stock, metal);
+    canvas.drawPath(stock, edge);
+
+    final grip = Path()
+      ..moveTo(size.width * .43, size.height * .61)
+      ..lineTo(size.width * .58, size.height * .61)
+      ..lineTo(size.width * .62, size.height * .92)
+      ..lineTo(size.width * .48, size.height * .92)
+      ..close();
+    canvas.drawPath(grip, metal);
+    canvas.drawPath(grip, edge);
+
+    final core = Offset(size.width * .49, size.height * .51);
+    canvas.drawCircle(core, 22, glow);
+    canvas.drawCircle(core, 16, Paint()..color = const Color(0xFF062B43));
+    canvas.drawCircle(core, 11, Paint()..color = neonCyan);
+    canvas.drawCircle(core, 5, Paint()..color = Colors.white);
+
+    final energy = Paint()..color = neonCyan..strokeWidth = 3..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(size.width * .66, size.height * .52),
+      Offset(size.width * .89, size.height * .52), energy);
+    for (var i = 0; i < 3; i++) {
+      final x = size.width * (.70 + i * .065);
+      canvas.drawLine(Offset(x, size.height * .44),
+        Offset(x + 8, size.height * .60), energy);
+    }
+    if (flash) {
+      final burst = Paint()
+        ..color = const Color(0xFFB9FFFF).withValues(alpha: .85)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14);
+      canvas.drawCircle(Offset(size.width * .96, size.height * .37), 17, burst);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EnergyWeaponPainter oldDelegate) =>
+      oldDelegate.flash != flash;
 }
 
 class _Player {
