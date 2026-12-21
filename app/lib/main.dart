@@ -47,6 +47,7 @@ class _ArenaHomeState extends State<ArenaHome> {
   String _cameraMessage = 'Preparing camera…';
   String _mode = 'TEAM VS TEAM';
   bool _roundRunning = false;
+  bool _focusMode = false;
   int _seconds = 180;
   Timer? _timer;
   int _pulseCount = 0;
@@ -181,7 +182,7 @@ class _ArenaHomeState extends State<ArenaHome> {
                 ],
               ),
             ),
-            _bottomPanel(),
+            _roundRunning ? _gameControls() : _bottomPanel(),
           ],
         ),
       ),
@@ -298,14 +299,23 @@ class _ArenaHomeState extends State<ArenaHome> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: neonCyan.withValues(alpha: .55)),
               ),
-              child: Text(
-                _roundRunning ? 'ROUND IN PROGRESS' : 'CAMERA VIEW',
-                style: const TextStyle(
-                  color: neonCyan,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.5,
-                  fontSize: 11,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _roundRunning ? 'ROUND IN PROGRESS' : 'CAMERA VIEW',
+                    style: const TextStyle(
+                      color: neonCyan,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.5,
+                      fontSize: 11,
+                    ),
+                  ),
+                  if (_roundRunning) ...[
+                    const SizedBox(height: 16),
+                    _energyEmitter(),
+                  ],
+                ],
               ),
             ),
           ),
@@ -399,6 +409,96 @@ class _ArenaHomeState extends State<ArenaHome> {
             'Prototype: camera + lobby HUD + local demo timer. No camera-based targeting or real-person hit detection.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white.withValues(alpha: .42), fontSize: 9),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _energyEmitter() {
+    return Container(
+      width: 156,
+      height: 104,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [neonCyan.withValues(alpha: .20), neonPurple.withValues(alpha: .20)],
+        ),
+        border: Border.all(color: neonCyan.withValues(alpha: .85), width: 1.5),
+        boxShadow: [
+          BoxShadow(color: neonCyan.withValues(alpha: .22), blurRadius: 22, spreadRadius: 2),
+        ],
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(top: 9, child: Text('NEON EMITTER', style: TextStyle(color: neonCyan, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.5))),
+          Icon(Icons.bolt, size: 58, color: neonCyan.withValues(alpha: .95)),
+          Positioned(bottom: 8, child: Text('VIRTUAL FX MODULE', style: TextStyle(color: Colors.white.withValues(alpha: .72), fontSize: 7, letterSpacing: 1.2))),
+        ],
+      ),
+    );
+  }
+
+  Widget _gameControls() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0C1221),
+        border: Border(top: BorderSide(color: Color(0x4436DFFF))),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('ARENA CONTROLS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5))),
+              Text('PULSES: $_pulseCount', style: const TextStyle(color: neonCyan, fontSize: 10, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => _focusMode = !_focusMode),
+                  icon: Icon(_focusMode ? Icons.center_focus_strong : Icons.center_focus_weak),
+                  label: Text(_focusMode ? 'FOCUS ON' : 'FOCUS'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _focusMode ? neonPurple : neonCyan,
+                    side: BorderSide(color: _focusMode ? neonPurple : neonCyan),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => setState(() => _pulseCount++),
+                  icon: const Icon(Icons.bolt),
+                  label: const Text('PULSE FX'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: neonPurple,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: Text(_focusMode ? 'Virtual arena focus enabled' : 'Virtual effects only • camera remains a live view', style: const TextStyle(color: Colors.white54, fontSize: 9))),
+              TextButton.icon(
+                onPressed: _stopRound,
+                icon: const Icon(Icons.stop_circle_outlined, size: 17),
+                label: const Text('END ROUND'),
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF6B83)),
+              ),
+            ],
           ),
         ],
       ),
